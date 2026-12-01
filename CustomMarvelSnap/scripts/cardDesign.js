@@ -489,24 +489,55 @@ async function generatecard(
   description = description.trim();
   var isObjective = false;
   const objectiveArrow = "⮞";
-  if (description[0] === "!" && (description.includes(">") || description.includes(objectiveArrow))) {
-    isObjective = true;
-    description = description.substring(1);
-    const isMobile = navigator.userAgentData?.mobile ?? /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    if (isMobile) {
-      description = description.replace(objectiveArrow, ">");
-    } else {
-      description = description.replace(/>/g, objectiveArrow);
-    }
+  // Any line starting with "!" gets the objective icon, so an objective can
+  // follow other text (e.g. "When drawn, ...\n!Objective: ... > ...").
+  const objectiveLines = new Set();
+  if (description.includes(">") || description.includes(objectiveArrow)) {
+    description = description
+      .split("\n")
+      .map((line, i) => {
+        if (line[0] !== "!") return line;
+        objectiveLines.add(i);
+        return line.substring(1);
+      })
+      .join("\n");
   }
+  if (objectiveLines.size > 0) {
+    isObjective = true;
+    // Only the first ">" after each "!" becomes the arrow; later ones stay
+    // as text. "\>" always renders as a plain ">".
+    let awaitingArrow = false;
+    description = description
+      .split("\n")
+      .map((line, i) => {
+        if (objectiveLines.has(i)) awaitingArrow = true;
+        return line.replace(/\\>|>/g, (match) => {
+          if (match === "\\>" || !awaitingArrow) return ">";
+          awaitingArrow = false;
+          return objectiveArrow;
+        });
+      })
+      .join("\n");
+  }
+  // The bundled description font maps the arrow code point to an empty glyph,
+  // so the browser never falls back to a font that has it. Draw it as a shape.
+  // Same shape as the in-game objective arrow, sized slightly smaller.
+  const arrowSize = Math.round(52 * scale) * 0.72 * 1.35;
+  const arrowPadding = Math.round(52 * scale) * 0.12;
+  const arrowWidth = arrowSize * 0.58 + 2 * arrowPadding;
   const allSegments = parseDescriptionSegments(description);
   let lines = [[]];
   allSegments.forEach((seg) => {
     const parts = seg.text.split("\n");
     for (let i = 0; i < parts.length; i++) {
       if (i > 0) lines.push([]);
-      if (parts[i].length > 0)
-        lines[lines.length - 1].push({ text: parts[i], bold: seg.bold, italic: seg.italic });
+      const pieces = isObjective ? parts[i].split(objectiveArrow) : [parts[i]];
+      pieces.forEach((piece, j) => {
+        if (j > 0)
+          lines[lines.length - 1].push({ text: "", arrow: true });
+        if (piece.length > 0)
+          lines[lines.length - 1].push({ text: piece, bold: seg.bold, italic: seg.italic });
+      });
     }
   });
   for (let i = 0; i < lines.length; i++) {
@@ -514,6 +545,10 @@ async function generatecard(
     const segments = lines[i];
     let totalWidth = 0;
     segments.forEach((seg) => {
+      if (seg.arrow) {
+        totalWidth += arrowWidth;
+        return;
+      }
       completeCtx.font = normalFont;
       if (seg.bold) {
         if (seg.italic) {
@@ -526,11 +561,11 @@ async function generatecard(
       }
       totalWidth += completeCtx.measureText(seg.text).width;
     });
-    if (isObjective && i === 0) {
+    if (objectiveLines.has(i)) {
       totalWidth += 55 * scale + 10 * scale;
     }
     let x = 512 * scale - totalWidth / 2;
-    if (isObjective && i === 0) {
+    if (objectiveLines.has(i)) {
       const objectiveImg = await getPreloadedImage("../res/img/objective.png");
       const objectiveImgSize = 55 * scale;
       completeCtx.drawImage(
@@ -543,6 +578,25 @@ async function generatecard(
       x += 55 * scale + 10 * scale;
     }
     segments.forEach((seg) => {
+      if (seg.arrow) {
+        // Notched arrowhead (based on U+27A4 ➤), centered on the cap height.
+        const centerY = y + baselineOffset - Math.round(52 * scale) * 0.36;
+        const left = x + arrowPadding;
+        const headWidth = arrowWidth - 2 * arrowPadding;
+        completeCtx.save();
+        completeCtx.fillStyle = "#e6e6e6";
+        completeCtx.beginPath();
+        completeCtx.moveTo(left, centerY - arrowSize / 2);
+        completeCtx.lineTo(left + headWidth, centerY);
+        completeCtx.lineTo(left, centerY + arrowSize / 2);
+        completeCtx.lineTo(left + headWidth * 0.26, centerY);
+        completeCtx.closePath();
+        completeCtx.stroke();
+        completeCtx.fill();
+        completeCtx.restore();
+        x += arrowWidth;
+        return;
+      }
       completeCtx.font = normalFont;
       if (seg.bold) {
         if (seg.italic) {
