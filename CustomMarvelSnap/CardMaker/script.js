@@ -775,6 +775,7 @@ const frameCategories = {
   distressed: "Distressed",
   metallic: "Metallic",
   matte: "Matte",
+  winter: "Winter",
   special: "Special",
 };
 const frames = {
@@ -826,6 +827,15 @@ const frames = {
     "silver_plated",
   ],
   matte: ["black", "red"],
+  winter: [
+    "frosted_snow",
+    "adorned_branches",
+    "blue_ice",
+    "red_snowflakes",
+    "blue_snowflakes",
+    "wrapping_paper",
+    "candy_cane",
+  ],
   special: ["tokyo2099", "chains", "golden_chains", "champion", "green_runes", "red_runes"],
 };
 

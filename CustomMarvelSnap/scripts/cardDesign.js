@@ -67,6 +67,15 @@ const frameTypes = {
   ],
   neon: ["blue", "green", "purple", "red", "white", "yellow"],
   matte: ["black", "red", "black_spell", "red_spell"],
+  winter: [
+    "frosted_snow",
+    "adorned_branches",
+    "blue_ice",
+    "red_snowflakes",
+    "blue_snowflakes",
+    "wrapping_paper",
+    "candy_cane",
+  ],
   special: ["tokyo2099", "chains", "golden_chains", "champion", "champion_spell", "green_runes", "red_runes"],
   fire: [
     "black",
